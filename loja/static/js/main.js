@@ -15,19 +15,10 @@ menuButton?.addEventListener('click', () => {
     nav.classList.toggle('open');
 });
 
-let cartCount = 0;
-const countElement = document.querySelector('.cart-count');
-
 document.querySelectorAll('.add-cart').forEach((button) => {
     button.addEventListener('click', () => {
-        cartCount += 1;
-        countElement.textContent = cartCount;
         button.classList.add('added');
-        button.textContent = '✓';
-        setTimeout(() => {
-            button.classList.remove('added');
-            button.textContent = '+';
-        }, 900);
+        setTimeout(() => button.classList.remove('added'), 900);
     });
 });
 

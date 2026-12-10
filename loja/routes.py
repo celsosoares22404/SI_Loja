@@ -12,7 +12,7 @@ from flask import (
 )
 
 from . import db
-from .models import Produto
+from .models import Encomenda, ItemEncomenda, Produto
 
 
 bp = Blueprint("main", __name__)
@@ -87,7 +87,8 @@ def admin_logout():
 @login_required
 def admin():
     produtos = Produto.query.order_by(Produto.id.desc()).all()
-    return render_template("admin/dashboard.html", produtos=produtos)
+    encomendas = Encomenda.query.order_by(Encomenda.criada_em.desc()).all()
+    return render_template("admin/dashboard.html", produtos=produtos, encomendas=encomendas)
 
 
 def dados_produto():
@@ -158,3 +159,159 @@ def eliminar_produto(produto_id):
         flash("Produto eliminado.", "sucesso")
 
     return redirect(url_for("main.admin"))
+
+
+@bp.route("/admin/encomendas/<int:encomenda_id>/estado", methods=["POST"])
+@login_required
+def atualizar_estado_encomenda(encomenda_id):
+    encomenda = db.session.get(Encomenda, encomenda_id)
+    if encomenda:
+        estado = request.form.get("estado", "Nova")
+        if estado in ("Nova", "Confirmada", "Preparação", "Enviada", "Entregue", "Cancelada"):
+            encomenda.estado = estado
+            db.session.commit()
+            flash("Estado da encomenda atualizado.", "sucesso")
+    return redirect(url_for("main.admin"))
+
+
+def obter_carrinho():
+    carrinho = session.get("carrinho", {})
+    itens = []
+    total = 0
+
+    for produto_id, quantidade in carrinho.items():
+        produto = db.session.get(Produto, int(produto_id))
+        if produto:
+            quantidade = min(max(int(quantidade), 1), produto.stock)
+            subtotal = produto.preco * quantidade
+            itens.append({"produto": produto, "quantidade": quantidade, "subtotal": subtotal})
+            total += subtotal
+
+    return itens, total
+
+
+@bp.app_context_processor
+def contexto_carrinho():
+    carrinho = session.get("carrinho", {})
+    return {"quantidade_carrinho": sum(int(q) for q in carrinho.values())}
+
+
+@bp.route("/produto/<int:produto_id>")
+def detalhe_produto(produto_id):
+    produto = db.session.get(Produto, produto_id)
+    if produto is None:
+        return render_template("404.html"), 404
+
+    relacionados = Produto.query.filter(
+        Produto.categoria == produto.categoria,
+        Produto.id != produto.id,
+    ).limit(4).all()
+    return render_template("produto.html", produto=produto, relacionados=relacionados)
+
+
+@bp.route("/carrinho/adicionar/<int:produto_id>", methods=["POST"])
+def adicionar_ao_carrinho(produto_id):
+    produto = db.session.get(Produto, produto_id)
+    if produto is None:
+        flash("Produto não encontrado.", "erro")
+        return redirect(url_for("main.index"))
+
+    if produto.stock < 1:
+        flash("Este produto está esgotado.", "erro")
+        return redirect(request.referrer or url_for("main.index"))
+
+    carrinho = session.get("carrinho", {})
+    quantidade = int(carrinho.get(str(produto_id), 0)) + 1
+    carrinho[str(produto_id)] = min(quantidade, produto.stock)
+    session["carrinho"] = carrinho
+    session.modified = True
+    flash("Produto adicionado ao carrinho.", "sucesso")
+    return redirect(request.referrer or url_for("main.carrinho"))
+
+
+@bp.route("/carrinho")
+def carrinho():
+    itens, total = obter_carrinho()
+    return render_template("carrinho.html", itens=itens, total=total)
+
+
+@bp.route("/carrinho/atualizar/<int:produto_id>", methods=["POST"])
+def atualizar_carrinho(produto_id):
+    quantidade = int(request.form.get("quantidade", 1))
+    carrinho = session.get("carrinho", {})
+    produto = db.session.get(Produto, produto_id)
+
+    if produto and quantidade > 0:
+        carrinho[str(produto_id)] = min(quantidade, produto.stock)
+    elif str(produto_id) in carrinho:
+        carrinho.pop(str(produto_id))
+
+    session["carrinho"] = carrinho
+    session.modified = True
+    return redirect(url_for("main.carrinho"))
+
+
+@bp.route("/carrinho/remover/<int:produto_id>", methods=["POST"])
+def remover_carrinho(produto_id):
+    carrinho = session.get("carrinho", {})
+    carrinho.pop(str(produto_id), None)
+    session["carrinho"] = carrinho
+    session.modified = True
+    return redirect(url_for("main.carrinho"))
+
+
+@bp.route("/encomendar", methods=["POST"])
+def encomendar():
+    itens, total = obter_carrinho()
+    if not itens:
+        flash("O carrinho está vazio.", "erro")
+        return redirect(url_for("main.carrinho"))
+
+    nome = request.form.get("nome", "").strip()
+    email = request.form.get("email", "").strip()
+    telefone = request.form.get("telefone", "").strip()
+    morada = request.form.get("morada", "").strip()
+
+    if not nome or not email or not telefone or not morada:
+        flash("Preencha todos os dados de entrega.", "erro")
+        return redirect(url_for("main.carrinho"))
+
+    encomenda = Encomenda(
+        nome=nome,
+        email=email,
+        telefone=telefone,
+        morada=morada,
+        observacoes=request.form.get("observacoes", "").strip(),
+        total=total,
+    )
+
+    for item in itens:
+        produto = item["produto"]
+        quantidade = item["quantidade"]
+
+        if produto.stock < quantidade:
+            db.session.rollback()
+            flash("Existe um produto com stock insuficiente.", "erro")
+            return redirect(url_for("main.carrinho"))
+
+        produto.stock -= quantidade
+        encomenda.itens.append(ItemEncomenda(
+            produto_id=produto.id,
+            nome_produto=produto.nome,
+            preco_unitario=produto.preco,
+            quantidade=quantidade,
+        ))
+
+    db.session.add(encomenda)
+    db.session.commit()
+    session.pop("carrinho", None)
+    flash("Encomenda registada com sucesso. Não houve qualquer pagamento.", "sucesso")
+    return redirect(url_for("main.confirmacao_encomenda", encomenda_id=encomenda.id))
+
+
+@bp.route("/encomenda/<int:encomenda_id>/confirmacao")
+def confirmacao_encomenda(encomenda_id):
+    encomenda = db.session.get(Encomenda, encomenda_id)
+    if encomenda is None:
+        return render_template("404.html"), 404
+    return render_template("confirmacao.html", encomenda=encomenda)

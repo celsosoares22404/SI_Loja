@@ -1,0 +1,5 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Encomenda registada — Volt Mobile</title><link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}"></head>
+<body><main class="login-wrap"><section class="login-card confirmation-card"><div class="confirmation-icon">✓</div><p class="eyebrow">ENCOMENDA #{{ encomenda.id }}</p><h1>Encomenda registada</h1><p>Obrigado, {{ encomenda.nome }}. A tua encomenda foi enviada para a área reservada da loja.</p><div class="confirmation-total"><span>Total</span><strong>{{ "%.2f"|format(encomenda.total) }} €</strong></div><a class="primary-button admin-primary" href="{{ url_for('main.index') }}">Voltar à loja</a></section></main></body>
+</html>

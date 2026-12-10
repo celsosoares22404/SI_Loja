@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+    <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>O meu carrinho — Volt Mobile</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+<header class="topbar"><div class="container nav-wrap"><a class="brand" href="{{ url_for('main.index') }}"><span class="brand-mark"><span></span></span><span>Volt<span>Mobile</span></span></a><a class="back-link" href="{{ url_for('main.index') }}">← Continuar compras</a></div></header>
+<main class="cart-page"><div class="container"><div class="cart-heading"><div><p class="eyebrow">CARRINHO</p><h1>Finalizar encomenda</h1></div><span>{{ quantidade_carrinho }} produto(s)</span></div>
+{% with mensagens = get_flashed_messages(with_categories=true) %}{% for categoria,mensagem in mensagens %}<p class="flash {{ categoria }}">{{ mensagem }}</p>{% endfor %}{% endwith %}
+{% if itens %}<div class="cart-layout"><section class="cart-items">{% for item in itens %}<article class="cart-item"><img src="{{ item.produto.imagem }}" alt="{{ item.produto.nome }}"><div class="cart-item-info"><small>{{ item.produto.marca }}</small><h2>{{ item.produto.nome }}</h2><strong>{{ "%.2f"|format(item.produto.preco) }} €</strong></div><form class="quantity-form" method="post" action="{{ url_for('main.atualizar_carrinho', produto_id=item.produto.id) }}"><input type="number" name="quantidade" min="1" max="{{ item.produto.stock }}" value="{{ item.quantidade }}"><button type="submit">Atualizar</button></form><form method="post" action="{{ url_for('main.remover_carrinho', produto_id=item.produto.id) }}"><button class="remove-button" type="submit">Remover</button></form></article>{% endfor %}</section>
+<section class="checkout-panel"><h2>Dados de entrega</h2><form method="post" action="{{ url_for('main.encomendar') }}"><label>Nome completo<input name="nome" required></label><label>Email<input name="email" type="email" required></label><label>Telefone<input name="telefone" required></label><label>Morada<textarea name="morada" rows="3" required></textarea></label><label>Observações<textarea name="observacoes" rows="2"></textarea></label><div class="cart-total"><span>Total</span><strong>{{ "%.2f"|format(total) }} €</strong></div><p class="no-payment">Sem pagamento neste passo. A encomenda fica registada na área reservada.</p><button class="primary-button admin-primary" type="submit">Encomendar</button></form></section></div>
+{% else %}<div class="empty-cart"><h2>O carrinho está vazio</h2><a class="primary-button" href="{{ url_for('main.index') }}">Ir às compras</a></div>{% endif %}
+</div></main>
+</body>
+</html>

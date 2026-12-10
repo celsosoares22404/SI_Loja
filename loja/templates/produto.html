@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+    <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ produto.nome }} — Volt Mobile</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+<header class="topbar"><div class="container nav-wrap">
+    <a class="brand" href="{{ url_for('main.index') }}"><span class="brand-mark"><span></span></span><span>Volt<span>Mobile</span></span></a>
+    <a class="icon-button cart-button" href="{{ url_for('main.carrinho') }}" aria-label="Carrinho"><span class="cart-count">{{ quantidade_carrinho }}</span>🛒</a>
+</div></header>
+<main class="detail-page">
+    <div class="container">
+        <a class="back-link" href="{{ url_for('main.index') }}">← Voltar à loja</a>
+        {% with mensagens = get_flashed_messages(with_categories=true) %}{% for categoria,mensagem in mensagens %}<p class="flash {{ categoria }}">{{ mensagem }}</p>{% endfor %}{% endwith %}
+        <section class="product-detail">
+            <div class="detail-image"><img src="{{ produto.imagem }}" alt="{{ produto.nome }}">
+                {% if produto.stock == 0 %}<span class="stock-badge out">Esgotado</span>{% elif produto.stock < 5 %}<span class="stock-badge low">Stock baixo: {{ produto.stock }}</span>{% endif %}
+            </div>
+            <div class="detail-info">
+                <small>{{ produto.marca }} · {{ produto.categoria }}</small>
+                <h1>{{ produto.nome }}</h1>
+                <p class="detail-description">{{ produto.descricao }}</p>
+                <div class="detail-price">
+                    {% if produto.preco_antigo %}<s>{{ "%.2f"|format(produto.preco_antigo) }} €</s>{% endif %}
+                    <strong>{{ "%.2f"|format(produto.preco) }} €</strong>
+                </div>
+                <p class="stock-text {% if produto.stock < 5 %}low-stock{% endif %}">{{ produto.stock }} unidades disponíveis</p>
+                <form method="post" action="{{ url_for('main.adicionar_ao_carrinho', produto_id=produto.id) }}">
+                    <button class="primary-button detail-add" type="submit" {% if produto.stock == 0 %}disabled{% endif %}>Adicionar ao carrinho</button>
+                </form>
+            </div>
+        </section>
+        {% if relacionados %}<section class="related-section"><h2>Produtos semelhantes</h2><div class="products-grid">{% for item in relacionados %}<article class="product-card"><div class="product-image"><img src="{{ item.imagem }}" alt="{{ item.nome }}"></div><div class="product-info"><small>{{ item.marca }}</small><h3><a href="{{ url_for('main.detalhe_produto', produto_id=item.id) }}">{{ item.nome }}</a></h3><strong>{{ "%.2f"|format(item.preco) }} €</strong></div></article>{% endfor %}</div></section>{% endif %}
+    </div>
+</main>
+<script src="{{ url_for('static', filename='js/main.js') }}"></script>
+</body>
+</html>

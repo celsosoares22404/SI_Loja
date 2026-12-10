@@ -66,6 +66,26 @@
                 </div>
             </div>
         </section>
+
+        <section class="admin-panel orders-panel">
+            <div class="admin-section-heading"><p class="eyebrow">ENCOMENDAS</p><h1>Encomendas ({{ encomendas|length }})</h1></div>
+            <div class="order-list">
+                {% for encomenda in encomendas %}
+                <article class="order-card">
+                    <div class="order-card-header"><div><strong>#{{ encomenda.id }} · {{ encomenda.nome }}</strong><p>{{ encomenda.email }} · {{ encomenda.telefone }}</p></div><strong>{{ "%.2f"|format(encomenda.total) }} €</strong></div>
+                    <p><strong>Morada:</strong> {{ encomenda.morada }}</p>
+                    {% if encomenda.observacoes %}<p><strong>Observações:</strong> {{ encomenda.observacoes }}</p>{% endif %}
+                    <p class="order-card-items">{% for item in encomenda.itens %}{{ item.quantidade }}× {{ item.nome_produto }} · {% endfor %}</p>
+                    <form method="post" action="{{ url_for('main.atualizar_estado_encomenda', encomenda_id=encomenda.id) }}">
+                        <select name="estado">
+                            {% for estado in ['Nova','Confirmada','Preparação','Enviada','Entregue','Cancelada'] %}<option value="{{ estado }}" {% if encomenda.estado == estado %}selected{% endif %}>{{ estado }}</option>{% endfor %}
+                        </select>
+                        <button type="submit">Guardar estado</button>
+                    </form>
+                </article>
+                {% else %}<p class="empty-state">Ainda não existem encomendas.</p>{% endfor %}
+            </div>
+        </section>
     </main>
 </body>
 </html>

@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from . import db
 
 
@@ -11,6 +13,28 @@ class Produto(db.Model):
     imagem = db.Column(db.String(500), nullable=False)
     descricao = db.Column(db.String(300), nullable=False)
     stock = db.Column(db.Integer, nullable=False, default=0)
+
+
+class Encomenda(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    nome = db.Column(db.String(120), nullable=False)
+    email = db.Column(db.String(180), nullable=False)
+    telefone = db.Column(db.String(40), nullable=False)
+    morada = db.Column(db.String(300), nullable=False)
+    observacoes = db.Column(db.String(500))
+    total = db.Column(db.Float, nullable=False)
+    estado = db.Column(db.String(40), nullable=False, default="Nova")
+    criada_em = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    itens = db.relationship("ItemEncomenda", backref="encomenda", cascade="all, delete-orphan", lazy=True)
+
+
+class ItemEncomenda(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    encomenda_id = db.Column(db.Integer, db.ForeignKey("encomenda.id"), nullable=False)
+    produto_id = db.Column(db.Integer, db.ForeignKey("produto.id"), nullable=True)
+    nome_produto = db.Column(db.String(120), nullable=False)
+    preco_unitario = db.Column(db.Float, nullable=False)
+    quantidade = db.Column(db.Integer, nullable=False)
 
 
 def criar_dados_iniciais():
