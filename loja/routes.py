@@ -88,7 +88,34 @@ def admin_logout():
 def admin():
     produtos = Produto.query.order_by(Produto.id.desc()).all()
     encomendas = Encomenda.query.order_by(Encomenda.criada_em.desc()).all()
-    return render_template("admin/dashboard.html", produtos=produtos, encomendas=encomendas)
+
+    clientes_por_email = {}
+    for encomenda in encomendas:
+        chave = encomenda.email.strip().lower()
+        if chave not in clientes_por_email:
+            clientes_por_email[chave] = {
+                "nome": encomenda.nome,
+                "email": encomenda.email,
+                "telefone": encomenda.telefone,
+                "morada": encomenda.morada,
+                "numero_encomendas": 0,
+                "total_gasto": 0,
+                "ultima_encomenda": encomenda.criada_em,
+            }
+
+        cliente = clientes_por_email[chave]
+        cliente["numero_encomendas"] += 1
+        cliente["total_gasto"] += encomenda.total
+        if encomenda.criada_em > cliente["ultima_encomenda"]:
+            cliente["ultima_encomenda"] = encomenda.criada_em
+
+    clientes = sorted(clientes_por_email.values(), key=lambda cliente: cliente["ultima_encomenda"], reverse=True)
+    return render_template(
+        "admin/dashboard.html",
+        produtos=produtos,
+        encomendas=encomendas,
+        clientes=clientes,
+    )
 
 
 def dados_produto():

@@ -28,3 +28,16 @@ document.querySelectorAll('.favorite').forEach((button) => {
         button.textContent = button.classList.contains('active') ? '♥' : '♡';
     });
 });
+
+const adminTabs = document.querySelectorAll('.admin-tab');
+const adminPanels = document.querySelectorAll('.admin-tab-panel');
+
+adminTabs.forEach((tab) => {
+    tab.addEventListener('click', () => {
+        adminTabs.forEach((item) => item.classList.remove('active'));
+        adminPanels.forEach((panel) => panel.classList.remove('active'));
+
+        tab.classList.add('active');
+        document.querySelector(`[data-admin-panel="${tab.dataset.adminTab}"]`)?.classList.add('active');
+    });
+});

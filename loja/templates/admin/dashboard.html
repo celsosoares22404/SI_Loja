@@ -17,75 +17,110 @@
             {% for categoria, mensagem in mensagens %}<p class="flash {{ categoria }}">{{ mensagem }}</p>{% endfor %}
         {% endwith %}
 
-        <section class="admin-grid">
-            <div class="admin-panel">
-                <p class="eyebrow">GESTÃO</p>
-                <h1>Adicionar produto</h1>
-                <form class="product-form" method="post" action="{{ url_for('main.adicionar_produto') }}">
-                    <label>Nome<input name="nome" required></label>
-                    <label>Marca<input name="marca" required></label>
-                    <label>Categoria
-                        <select name="categoria" required>
-                            <option value="Smartphones">Smartphones</option>
-                            <option value="Smartwatches">Smartwatches</option>
-                            <option value="Acessórios">Acessórios</option>
-                        </select>
-                    </label>
-                    <div class="form-row">
-                        <label>Preço (€)<input name="preco" type="number" min="0" step="0.01" required></label>
-                        <label>Preço antigo (€)<input name="preco_antigo" type="number" min="0" step="0.01"></label>
-                    </div>
-                    <label>Stock<input name="stock" type="number" min="0" value="0" required></label>
-                    <label>Imagem (URL)<input name="imagem" type="url" required></label>
-                    <label>Descrição<textarea name="descricao" rows="3" required></textarea></label>
-                    <button class="primary-button admin-primary" type="submit">Adicionar produto</button>
-                </form>
-            </div>
+        <nav class="admin-tabs" aria-label="Separadores da área reservada">
+            <button type="button" class="admin-tab active" data-admin-tab="produtos">Produtos <span>{{ produtos|length }}</span></button>
+            <button type="button" class="admin-tab" data-admin-tab="encomendas">Encomendas <span>{{ encomendas|length }}</span></button>
+            <button type="button" class="admin-tab" data-admin-tab="clientes">Clientes <span>{{ clientes|length }}</span></button>
+        </nav>
 
-            <div class="admin-panel products-panel">
-                <div class="admin-section-heading"><p class="eyebrow">CATÁLOGO</p><h1>Produtos ({{ produtos|length }})</h1></div>
-                <div class="admin-products">
-                    {% for produto in produtos %}
-                    <article class="admin-product">
-                        <img src="{{ produto.imagem }}" alt="{{ produto.nome }}">
-                        <div class="admin-product-info">
-                            <small>{{ produto.marca }}</small>
-                            <h2>{{ produto.nome }}</h2>
-                            <p>{{ "%.2f"|format(produto.preco) }} € · Stock: <strong>{{ produto.stock }}</strong></p>
+        <section class="admin-tab-panel active" data-admin-panel="produtos">
+            <div class="admin-grid">
+                <div class="admin-panel">
+                    <p class="eyebrow">GESTÃO</p>
+                    <h1>Adicionar produto</h1>
+                    <form class="product-form" method="post" action="{{ url_for('main.adicionar_produto') }}">
+                        <label>Nome<input name="nome" required></label>
+                        <label>Marca<input name="marca" required></label>
+                        <label>Categoria
+                            <select name="categoria" required>
+                                <option value="Smartphones">Smartphones</option>
+                                <option value="Smartwatches">Smartwatches</option>
+                                <option value="Acessórios">Acessórios</option>
+                            </select>
+                        </label>
+                        <div class="form-row">
+                            <label>Preço (€)<input name="preco" type="number" min="0" step="0.01" required></label>
+                            <label>Preço antigo (€)<input name="preco_antigo" type="number" min="0" step="0.01"></label>
                         </div>
-                        <div class="admin-product-actions">
-                            <a href="{{ url_for('main.editar_produto', produto_id=produto.id) }}">Editar</a>
-                            <form method="post" action="{{ url_for('main.eliminar_produto', produto_id=produto.id) }}" onsubmit="return confirm('Eliminar este produto?')">
-                                <button type="submit">Eliminar</button>
-                            </form>
-                        </div>
-                    </article>
-                    {% else %}
-                    <p class="empty-state">Ainda não existem produtos.</p>
-                    {% endfor %}
+                        <label>Stock<input name="stock" type="number" min="0" value="0" required></label>
+                        <label>Imagem (URL)<input name="imagem" type="url" required></label>
+                        <label>Descrição<textarea name="descricao" rows="3" required></textarea></label>
+                        <button class="primary-button admin-primary" type="submit">Adicionar produto</button>
+                    </form>
+                </div>
+
+                <div class="admin-panel products-panel">
+                    <div class="admin-section-heading"><p class="eyebrow">CATÁLOGO</p><h1>Produtos ({{ produtos|length }})</h1></div>
+                    <div class="admin-products">
+                        {% for produto in produtos %}
+                        <article class="admin-product">
+                            <img src="{{ produto.imagem }}" alt="{{ produto.nome }}">
+                            <div class="admin-product-info">
+                                <small>{{ produto.marca }}</small>
+                                <h2>{{ produto.nome }}</h2>
+                                <p>{{ "%.2f"|format(produto.preco) }} € · Stock: <strong>{{ produto.stock }}</strong></p>
+                            </div>
+                            <div class="admin-product-actions">
+                                <a href="{{ url_for('main.editar_produto', produto_id=produto.id) }}">Editar</a>
+                                <form method="post" action="{{ url_for('main.eliminar_produto', produto_id=produto.id) }}" onsubmit="return confirm('Eliminar este produto?')">
+                                    <button type="submit">Eliminar</button>
+                                </form>
+                            </div>
+                        </article>
+                        {% else %}
+                        <p class="empty-state">Ainda não existem produtos.</p>
+                        {% endfor %}
+                    </div>
                 </div>
             </div>
         </section>
 
-        <section class="admin-panel orders-panel">
-            <div class="admin-section-heading"><p class="eyebrow">ENCOMENDAS</p><h1>Encomendas ({{ encomendas|length }})</h1></div>
-            <div class="order-list">
-                {% for encomenda in encomendas %}
-                <article class="order-card">
-                    <div class="order-card-header"><div><strong>#{{ encomenda.id }} · {{ encomenda.nome }}</strong><p>{{ encomenda.email }} · {{ encomenda.telefone }}</p></div><strong>{{ "%.2f"|format(encomenda.total) }} €</strong></div>
-                    <p><strong>Morada:</strong> {{ encomenda.morada }}</p>
-                    {% if encomenda.observacoes %}<p><strong>Observações:</strong> {{ encomenda.observacoes }}</p>{% endif %}
-                    <p class="order-card-items">{% for item in encomenda.itens %}{{ item.quantidade }}× {{ item.nome_produto }} · {% endfor %}</p>
-                    <form method="post" action="{{ url_for('main.atualizar_estado_encomenda', encomenda_id=encomenda.id) }}">
-                        <select name="estado">
-                            {% for estado in ['Nova','Confirmada','Preparação','Enviada','Entregue','Cancelada'] %}<option value="{{ estado }}" {% if encomenda.estado == estado %}selected{% endif %}>{{ estado }}</option>{% endfor %}
-                        </select>
-                        <button type="submit">Guardar estado</button>
-                    </form>
-                </article>
-                {% else %}<p class="empty-state">Ainda não existem encomendas.</p>{% endfor %}
+        <section class="admin-tab-panel" data-admin-panel="encomendas">
+            <div class="admin-panel orders-panel">
+                <div class="admin-section-heading"><p class="eyebrow">ENCOMENDAS</p><h1>Encomendas ({{ encomendas|length }})</h1></div>
+                <div class="order-list">
+                    {% for encomenda in encomendas %}
+                    <article class="order-card">
+                        <div class="order-card-header"><div><strong>#{{ encomenda.id }} · {{ encomenda.nome }}</strong><p>{{ encomenda.email }} · {{ encomenda.telefone }}</p></div><strong>{{ "%.2f"|format(encomenda.total) }} €</strong></div>
+                        <p><strong>Morada:</strong> {{ encomenda.morada }}</p>
+                        {% if encomenda.observacoes %}<p><strong>Observações:</strong> {{ encomenda.observacoes }}</p>{% endif %}
+                        <p class="order-card-items">{% for item in encomenda.itens %}{{ item.quantidade }}× {{ item.nome_produto }} · {% endfor %}</p>
+                        <form method="post" action="{{ url_for('main.atualizar_estado_encomenda', encomenda_id=encomenda.id) }}">
+                            <select name="estado">
+                                {% for estado in ['Nova','Confirmada','Preparação','Enviada','Entregue','Cancelada'] %}<option value="{{ estado }}" {% if encomenda.estado == estado %}selected{% endif %}>{{ estado }}</option>{% endfor %}
+                            </select>
+                            <button type="submit">Guardar estado</button>
+                        </form>
+                    </article>
+                    {% else %}<p class="empty-state">Ainda não existem encomendas.</p>{% endfor %}
+                </div>
+            </div>
+        </section>
+
+        <section class="admin-tab-panel" data-admin-panel="clientes">
+            <div class="admin-panel customers-panel">
+                <div class="admin-section-heading"><p class="eyebrow">CLIENTES</p><h1>Clientes ({{ clientes|length }})</h1></div>
+                <div class="customer-list">
+                    {% for cliente in clientes %}
+                    <article class="customer-card">
+                        <div class="customer-avatar">{{ cliente.nome[:1]|upper }}</div>
+                        <div class="customer-info">
+                            <h2>{{ cliente.nome }}</h2>
+                            <p>{{ cliente.email }} · {{ cliente.telefone }}</p>
+                            <small>{{ cliente.morada }}</small>
+                        </div>
+                        <div class="customer-stats">
+                            <div><strong>{{ cliente.numero_encomendas }}</strong><span>Encomendas</span></div>
+                            <div><strong>{{ "%.2f"|format(cliente.total_gasto) }} €</strong><span>Total gasto</span></div>
+                        </div>
+                    </article>
+                    {% else %}
+                    <p class="empty-state">Ainda não existem clientes registados.</p>
+                    {% endfor %}
+                </div>
             </div>
         </section>
     </main>
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
 </body>
 </html>
