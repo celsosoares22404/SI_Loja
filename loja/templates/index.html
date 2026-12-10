@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Volt Mobile — Tecnologia ao teu alcance</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <header class="topbar">
+        <div class="container nav-wrap">
+            <a class="brand" href="{{ url_for('main.index') }}" aria-label="Volt Mobile">
+                <span class="brand-mark"><span></span></span>
+                <span>Volt<span>Mobile</span></span>
+            </a>
+
+            <nav class="main-nav" aria-label="Navegação principal">
+                <a class="active" href="{{ url_for('main.index') }}">Loja</a>
+                <a href="#novidades">Novidades</a>
+                <a href="#categorias">Categorias</a>
+                <a href="#servicos">Serviços</a>
+            </nav>
+
+            <div class="nav-actions">
+                <button class="icon-button search-toggle" aria-label="Pesquisar">
+                    <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"></circle><path d="m16 16 4 4"></path></svg>
+                </button>
+                <button class="icon-button cart-button" aria-label="Carrinho">
+                    <svg viewBox="0 0 24 24"><path d="M3 3h2l2.4 11.2a2 2 0 0 0 2 1.6h7.8a2 2 0 0 0 2-1.6L21 7H6"></path><circle cx="10" cy="20" r="1"></circle><circle cx="18" cy="20" r="1"></circle></svg>
+                    <span class="cart-count">0</span>
+                </button>
+                <a class="account-button" href="{{ url_for('main.admin') }}" title="Área reservada">
+                    <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"></circle><path d="M4.5 21a7.5 7.5 0 0 1 15 0"></path></svg>
+                    <span>Conta</span>
+                </a>
+                <button class="menu-button" aria-label="Abrir menu"><span></span><span></span></button>
+            </div>
+        </div>
+
+        <div class="search-panel">
+            <form class="container search-form" action="{{ url_for('main.index') }}" method="get">
+                <input type="search" name="pesquisa" placeholder="Pesquisar smartphones, marcas..." value="{{ request.args.get('pesquisa', '') }}">
+                <button type="submit">Pesquisar</button>
+            </form>
+        </div>
+    </header>
+
+    <main>
+        <section class="hero">
+            <div class="hero-glow"></div>
+            <div class="container hero-grid">
+                <div class="hero-copy">
+                    <div class="eyebrow"><span></span> NOVA GERAÇÃO</div>
+                    <h1>Tecnologia que<br><em>move contigo.</em></h1>
+                    <p>Descobre os smartphones mais recentes, com os melhores preços e entrega rápida em toda a Europa.</p>
+                    <div class="hero-actions">
+                        <a class="primary-button" href="#novidades">Ver novidades <span>→</span></a>
+                        <a class="text-button" href="#categorias">Explorar marcas <span>↗</span></a>
+                    </div>
+                    <div class="hero-proof">
+                        <div class="avatars">
+                            <span>AV</span><span>JS</span><span>MR</span>
+                        </div>
+                        <div><strong>4.9/5</strong><small>Mais de 2.000 clientes satisfeitos</small></div>
+                    </div>
+                </div>
+
+                <div class="hero-visual">
+                    <div class="orbit orbit-one"></div>
+                    <div class="orbit orbit-two"></div>
+                    <div class="phone phone-back"><div class="camera"><i></i><i></i><i></i></div></div>
+                    <div class="phone phone-front"><div class="screen"><div class="dynamic-island"></div></div></div>
+                    <div class="floating-card card-top"><span>●</span><div><small>Ano novo</small><strong>-15%</strong></div></div>
+                    <div class="floating-card card-bottom"><div class="mini-icon">✓</div><div><small>Entrega</small><strong>Grátis</strong></div></div>
+                </div>
+            </div>
+        </section>
+
+        <section class="benefits">
+            <div class="container benefits-grid">
+                <article><span class="benefit-icon">⌁</span><div><strong>Entrega gratuita</strong><small>Em compras superiores a 50€</small></div></article>
+                <article><span class="benefit-icon">↩</span><div><strong>Devolução fácil</strong><small>30 dias para trocar</small></div></article>
+                <article><span class="benefit-icon">◇</span><div><strong>Garantia oficial</strong><small>2 anos em todos os produtos</small></div></article>
+                <article><span class="benefit-icon">♢</span><div><strong>Pagamento seguro</strong><small>MB Way, cartão ou PayPal</small></div></article>
+            </div>
+        </section>
+
+        <section class="products-section" id="novidades">
+            <div class="container">
+                <div class="section-heading">
+                    <div>
+                        <div class="eyebrow"><span></span> DESTAQUES</div>
+                        <h2>Os mais procurados</h2>
+                    </div>
+                    <a class="view-all" href="{{ url_for('main.index') }}">Ver todos <span>→</span></a>
+                </div>
+
+                <div class="category-tabs" id="categorias">
+                    {% for item in categorias %}
+                    <a class="{{ 'active' if item == categoria else '' }}" href="{{ url_for('main.index', categoria=item) }}">{{ item }}</a>
+                    {% endfor %}
+                </div>
+
+                <div class="products-grid">
+                    {% for produto in produtos %}
+                    <article class="product-card">
+                        <div class="product-image">
+                            {% if produto.preco_antigo %}<span class="badge">Oferta</span>{% endif %}
+                            <button class="favorite" aria-label="Adicionar aos favoritos">♡</button>
+                            <img src="{{ produto.imagem }}" alt="{{ produto.nome }}">
+                        </div>
+                        <div class="product-info">
+                            <small>{{ produto.marca }}</small>
+                            <h3>{{ produto.nome }}</h3>
+                            <p>{{ produto.descricao }}</p>
+                            <div class="product-bottom">
+                                <div class="price">
+                                    {% if produto.preco_antigo %}<s>{{ "%.2f"|format(produto.preco_antigo) }} €</s>{% endif %}
+                                    <strong>{{ "%.2f"|format(produto.preco) }} €</strong>
+                                </div>
+                                <button class="add-cart" data-name="{{ produto.nome }}" aria-label="Adicionar {{ produto.nome }} ao carrinho" {% if produto.stock == 0 %}disabled{% endif %}>+</button>
+                            </div>
+                            {% if produto.stock == 0 %}<span class="stock-badge out">Esgotado</span>
+                            {% elif produto.stock < 5 %}<span class="stock-badge low">Stock baixo: {{ produto.stock }}</span>{% endif %}
+                        </div>
+                    </article>
+                    {% else %}
+                    <p class="empty-state">Não foram encontrados produtos.</p>
+                    {% endfor %}
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer id="servicos">
+        <div class="container footer-inner">
+            <a class="brand footer-brand" href="{{ url_for('main.index') }}"><span class="brand-mark"><span></span></span><span>Volt<span>Mobile</span></span></a>
+            <p>© 2026 Volt Mobile. Todos os direitos reservados.</p>
+        </div>
+    </footer>
+
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+</body>
+</html>

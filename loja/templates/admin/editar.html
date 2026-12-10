@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Editar produto — Volt Mobile</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body class="admin-page">
+    <main class="edit-wrap">
+        <header class="admin-header">
+            <a class="brand" href="{{ url_for('main.admin') }}"><span class="brand-mark"><span></span></span><span>Volt<span>Mobile</span></span></a>
+            <a class="back-link" href="{{ url_for('main.admin') }}">← Voltar</a>
+        </header>
+        <section class="admin-panel edit-panel">
+            <p class="eyebrow">PRODUTO #{{ produto.id }}</p>
+            <h1>Editar produto</h1>
+            {% with mensagens = get_flashed_messages(with_categories=true) %}
+                {% for categoria, mensagem in mensagens %}<p class="flash {{ categoria }}">{{ mensagem }}</p>{% endfor %}
+            {% endwith %}
+            <form class="product-form" method="post">
+                <label>Nome<input name="nome" value="{{ produto.nome }}" required></label>
+                <label>Marca<input name="marca" value="{{ produto.marca }}" required></label>
+                <label>Categoria
+                    <select name="categoria" required>
+                        {% for categoria in ['Smartphones', 'Smartwatches', 'Acessórios'] %}
+                        <option value="{{ categoria }}" {% if produto.categoria == categoria %}selected{% endif %}>{{ categoria }}</option>
+                        {% endfor %}
+                    </select>
+                </label>
+                <div class="form-row">
+                    <label>Preço (€)<input name="preco" type="number" min="0" step="0.01" value="{{ produto.preco }}" required></label>
+                    <label>Preço antigo (€)<input name="preco_antigo" type="number" min="0" step="0.01" value="{{ produto.preco_antigo or '' }}"></label>
+                </div>
+                <label>Stock<input name="stock" type="number" min="0" value="{{ produto.stock }}" required></label>
+                <label>Imagem (URL)<input name="imagem" type="url" value="{{ produto.imagem }}" required></label>
+                <label>Descrição<textarea name="descricao" rows="3" required>{{ produto.descricao }}</textarea></label>
+                <button class="primary-button admin-primary" type="submit">Guardar alterações</button>
+            </form>
+        </section>
+    </main>
+</body>
+</html>

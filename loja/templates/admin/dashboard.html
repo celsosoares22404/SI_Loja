@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestão de produtos — Volt Mobile</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body class="admin-page">
+    <main class="admin-shell">
+        <header class="admin-header">
+            <a class="brand" href="{{ url_for('main.index') }}"><span class="brand-mark"><span></span></span><span>Volt<span>Mobile</span></span></a>
+            <form method="post" action="{{ url_for('main.admin_logout') }}"><button class="logout-button" type="submit">Terminar sessão</button></form>
+        </header>
+
+        {% with mensagens = get_flashed_messages(with_categories=true) %}
+            {% for categoria, mensagem in mensagens %}<p class="flash {{ categoria }}">{{ mensagem }}</p>{% endfor %}
+        {% endwith %}
+
+        <section class="admin-grid">
+            <div class="admin-panel">
+                <p class="eyebrow">GESTÃO</p>
+                <h1>Adicionar produto</h1>
+                <form class="product-form" method="post" action="{{ url_for('main.adicionar_produto') }}">
+                    <label>Nome<input name="nome" required></label>
+                    <label>Marca<input name="marca" required></label>
+                    <label>Categoria
+                        <select name="categoria" required>
+                            <option value="Smartphones">Smartphones</option>
+                            <option value="Smartwatches">Smartwatches</option>
+                            <option value="Acessórios">Acessórios</option>
+                        </select>
+                    </label>
+                    <div class="form-row">
+                        <label>Preço (€)<input name="preco" type="number" min="0" step="0.01" required></label>
+                        <label>Preço antigo (€)<input name="preco_antigo" type="number" min="0" step="0.01"></label>
+                    </div>
+                    <label>Stock<input name="stock" type="number" min="0" value="0" required></label>
+                    <label>Imagem (URL)<input name="imagem" type="url" required></label>
+                    <label>Descrição<textarea name="descricao" rows="3" required></textarea></label>
+                    <button class="primary-button admin-primary" type="submit">Adicionar produto</button>
+                </form>
+            </div>
+
+            <div class="admin-panel products-panel">
+                <div class="admin-section-heading"><p class="eyebrow">CATÁLOGO</p><h1>Produtos ({{ produtos|length }})</h1></div>
+                <div class="admin-products">
+                    {% for produto in produtos %}
+                    <article class="admin-product">
+                        <img src="{{ produto.imagem }}" alt="{{ produto.nome }}">
+                        <div class="admin-product-info">
+                            <small>{{ produto.marca }}</small>
+                            <h2>{{ produto.nome }}</h2>
+                            <p>{{ "%.2f"|format(produto.preco) }} € · Stock: <strong>{{ produto.stock }}</strong></p>
+                        </div>
+                        <div class="admin-product-actions">
+                            <a href="{{ url_for('main.editar_produto', produto_id=produto.id) }}">Editar</a>
+                            <form method="post" action="{{ url_for('main.eliminar_produto', produto_id=produto.id) }}" onsubmit="return confirm('Eliminar este produto?')">
+                                <button type="submit">Eliminar</button>
+                            </form>
+                        </div>
+                    </article>
+                    {% else %}
+                    <p class="empty-state">Ainda não existem produtos.</p>
+                    {% endfor %}
+                </div>
+            </div>
+        </section>
+    </main>
+</body>
+</html>

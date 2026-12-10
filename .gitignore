@@ -1,0 +1,26 @@
+# Ambientes virtuais
+.venv/
+venv/
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+
+# Flask / SQLAlchemy
+instance/*.db
+instance/*.sqlite
+instance/*.sqlite3
+loja/instance/*.db
+loja/instance/*.sqlite
+loja/instance/*.sqlite3
+
+# Variáveis de ambiente
+.env
+
+# VS Code
+.vscode/
+
+# Sistema operativo
+.DS_Store
+Thumbs.db
