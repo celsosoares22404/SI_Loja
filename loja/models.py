@@ -46,7 +46,7 @@ def criar_dados_iniciais():
                 imagem="https://images.unsplash.com/photo-1610945415295-d9bbf067e59c?auto=format&fit=crop&w=900&q=85",
                 descricao="256 GB · 12 GB RAM · Câmara 200 MP", stock=12),
         Produto(nome="iPhone 16 Pro", marca="Apple", categoria="Smartphones", preco=1199.00,
-                imagem="https://images.unsplash.com/photo-1697551384701-2d5f1c1e5c9e?auto=format&fit=crop&w=900&q=85",
+                imagem="https://images.unsplash.com/photo-1592750475338-74b7b21085ab?auto=format&fit=crop&w=900&q=85",
                 descricao="128 GB · Titanio · Câmara Pro", stock=4),
         Produto(nome="Pixel 9 Pro", marca="Google", categoria="Smartphones", preco=999.90,
                 imagem="https://images.unsplash.com/photo-1598327105666-5b89351aff97?auto=format&fit=crop&w=900&q=85",

@@ -1,4 +1,6 @@
+import math
 from functools import wraps
+from urllib.parse import urlsplit
 
 from flask import (
     Blueprint,
@@ -17,6 +19,19 @@ from .models import Encomenda, ItemEncomenda, Produto
 
 bp = Blueprint("main", __name__)
 
+CATEGORIAS = ("Smartphones", "Smartwatches", "Acessórios")
+
+
+def destino_seguro(destino):
+    """Aceita apenas caminhos internos da loja."""
+    if not destino or not destino.startswith("/") or "\\" in destino or not destino.isprintable():
+        return False
+    try:
+        partes = urlsplit(destino)
+    except ValueError:
+        return False
+    return not partes.scheme and not partes.netloc and not destino.startswith("//")
+
 
 def login_required(view):
     @wraps(view)
@@ -28,33 +43,75 @@ def login_required(view):
     return protected_view
 
 
+ORDENACOES = {
+    "destaques": ("Destaques", Produto.id.asc()),
+    "preco_asc": ("Preço: mais baixo", Produto.preco.asc()),
+    "preco_desc": ("Preço: mais alto", Produto.preco.desc()),
+    "nome": ("Nome (A-Z)", Produto.nome.asc()),
+}
+
+
+def ler_preco(campo):
+    """Lê um preço dos filtros; valores inválidos são ignorados."""
+    try:
+        valor = float(request.args.get(campo, "").replace(",", "."))
+    except ValueError:
+        return None
+    return valor if math.isfinite(valor) and valor >= 0 else None
+
+
+def ler_filtros():
+    categoria = request.args.get("categoria", "")
+    ordenar = request.args.get("ordenar", "")
+    return {
+        "pesquisa": request.args.get("pesquisa", "").strip(),
+        "categoria": categoria if categoria in CATEGORIAS else "",
+        "marca": request.args.get("marca", "").strip(),
+        "preco_min": ler_preco("preco_min"),
+        "preco_max": ler_preco("preco_max"),
+        "em_stock": request.args.get("em_stock") == "1",
+        "em_oferta": request.args.get("em_oferta") == "1",
+        "ordenar": ordenar if ordenar in ORDENACOES else "destaques",
+    }
+
+
 @bp.route("/")
 def index():
-    categoria = request.args.get("categoria", "Todos")
-    pesquisa = request.args.get("pesquisa", "").strip()
-
+    filtros = ler_filtros()
     query = Produto.query
 
-    if categoria != "Todos":
-        query = query.filter_by(categoria=categoria)
-
-    if pesquisa:
-        termo = f"%{pesquisa}%"
+    if filtros["pesquisa"]:
+        termo = f"%{filtros['pesquisa']}%"
         query = query.filter(
             db.or_(
                 Produto.nome.ilike(termo),
                 Produto.marca.ilike(termo),
+                Produto.descricao.ilike(termo),
             )
         )
+    if filtros["categoria"]:
+        query = query.filter(Produto.categoria == filtros["categoria"])
+    if filtros["marca"]:
+        query = query.filter(Produto.marca == filtros["marca"])
+    if filtros["preco_min"] is not None:
+        query = query.filter(Produto.preco >= filtros["preco_min"])
+    if filtros["preco_max"] is not None:
+        query = query.filter(Produto.preco <= filtros["preco_max"])
+    if filtros["em_stock"]:
+        query = query.filter(Produto.stock > 0)
+    if filtros["em_oferta"]:
+        query = query.filter(Produto.preco_antigo.isnot(None))
 
-    produtos = query.all()
-    categorias = ["Todos", "Smartphones", "Smartwatches", "Acessórios"]
+    produtos = query.order_by(ORDENACOES[filtros["ordenar"]][1]).all()
+    marcas = db.session.scalars(db.select(Produto.marca).distinct().order_by(Produto.marca)).all()
 
     return render_template(
         "index.html",
         produtos=produtos,
-        categorias=categorias,
-        categoria=categoria,
+        filtros=filtros,
+        categorias=CATEGORIAS,
+        marcas=marcas,
+        ordenacoes={chave: nome for chave, (nome, _) in ORDENACOES.items()},
     )
 
 
@@ -69,7 +126,7 @@ def admin_login():
             session.clear()
             session["admin_authenticated"] = True
             next_page = request.args.get("next")
-            return redirect(next_page or url_for("main.admin"))
+            return redirect(next_page if destino_seguro(next_page) else url_for("main.admin"))
         flash("Password incorreta.", "erro")
 
     return render_template("admin/login.html")
@@ -105,7 +162,8 @@ def admin():
 
         cliente = clientes_por_email[chave]
         cliente["numero_encomendas"] += 1
-        cliente["total_gasto"] += encomenda.total
+        if encomenda.estado != "Cancelada":
+            cliente["total_gasto"] += encomenda.total
         if encomenda.criada_em > cliente["ultima_encomenda"]:
             cliente["ultima_encomenda"] = encomenda.criada_em
 
@@ -118,35 +176,49 @@ def admin():
     )
 
 
+class DadosInvalidos(Exception):
+    """Dados do formulário de produto que não podem ser guardados."""
+
+
 def dados_produto():
-    stock = int(request.form.get("stock", 0))
-    return {
+    try:
+        stock = int(request.form.get("stock", 0))
+        preco = float(request.form.get("preco", 0))
+        preco_antigo = float(request.form.get("preco_antigo") or 0)
+    except ValueError:
+        raise DadosInvalidos("Verifique os preços e o stock.")
+
+    if stock < 0 or any(not math.isfinite(valor) or valor < 0 for valor in (preco, preco_antigo)):
+        raise DadosInvalidos("Os preços e o stock não podem ser negativos.")
+
+    dados = {
         "nome": request.form.get("nome", "").strip(),
         "marca": request.form.get("marca", "").strip(),
         "categoria": request.form.get("categoria", "").strip(),
-        "preco": float(request.form.get("preco", 0)),
-        "preco_antigo": float(request.form.get("preco_antigo") or 0) or None,
+        "preco": preco,
+        "preco_antigo": preco_antigo or None,
         "imagem": request.form.get("imagem", "").strip(),
         "descricao": request.form.get("descricao", "").strip(),
-        "stock": max(stock, 0),
+        "stock": stock,
     }
+
+    if not all(dados[campo] for campo in ("nome", "marca", "imagem", "descricao")):
+        raise DadosInvalidos("Preencha nome, marca, imagem e descrição.")
+    if dados["categoria"] not in CATEGORIAS:
+        raise DadosInvalidos("Escolha uma categoria válida.")
+
+    return dados
 
 
 @bp.route("/admin/produtos/adicionar", methods=["POST"])
 @login_required
 def adicionar_produto():
     try:
-        dados = dados_produto()
-        if not dados["nome"] or not dados["marca"] or not dados["imagem"]:
-            flash("Preencha nome, marca e imagem.", "erro")
-            return redirect(url_for("main.admin"))
-
-        db.session.add(Produto(**dados))
+        db.session.add(Produto(**dados_produto()))
         db.session.commit()
         flash("Produto adicionado com sucesso.", "sucesso")
-    except (TypeError, ValueError):
-        db.session.rollback()
-        flash("Verifique os preços e o stock.", "erro")
+    except DadosInvalidos as erro:
+        flash(str(erro), "erro")
 
     return redirect(url_for("main.admin"))
 
@@ -167,9 +239,8 @@ def editar_produto(produto_id):
             db.session.commit()
             flash("Produto atualizado com sucesso.", "sucesso")
             return redirect(url_for("main.admin"))
-        except (TypeError, ValueError):
-            db.session.rollback()
-            flash("Verifique os preços e o stock.", "erro")
+        except DadosInvalidos as erro:
+            flash(str(erro), "erro")
 
     return render_template("admin/editar.html", produto=produto)
 
@@ -181,11 +252,37 @@ def eliminar_produto(produto_id):
     if produto is None:
         flash("Produto não encontrado.", "erro")
     else:
+        # O SQLite pode reutilizar o id; as encomendas antigas não podem apontar para outro produto.
+        ItemEncomenda.query.filter_by(produto_id=produto.id).update({"produto_id": None})
         db.session.delete(produto)
         db.session.commit()
         flash("Produto eliminado.", "sucesso")
 
     return redirect(url_for("main.admin"))
+
+
+def ajustar_stock(encomenda, novo_estado):
+    """Repõe o stock ao cancelar e volta a descontá-lo ao reativar.
+
+    Devolve False se não houver stock suficiente para reativar a encomenda.
+    """
+    estava_cancelada = encomenda.estado == "Cancelada"
+    fica_cancelada = novo_estado == "Cancelada"
+    if estava_cancelada == fica_cancelada:
+        return True
+
+    linhas = []
+    for item in encomenda.itens:
+        produto = db.session.get(Produto, item.produto_id) if item.produto_id else None
+        if produto:
+            linhas.append((produto, item.quantidade))
+
+    if estava_cancelada and any(produto.stock < quantidade for produto, quantidade in linhas):
+        return False
+
+    for produto, quantidade in linhas:
+        produto.stock += quantidade if fica_cancelada else -quantidade
+    return True
 
 
 @bp.route("/admin/encomendas/<int:encomenda_id>/estado", methods=["POST"])
@@ -195,32 +292,44 @@ def atualizar_estado_encomenda(encomenda_id):
     if encomenda:
         estado = request.form.get("estado", "Nova")
         if estado in ("Nova", "Confirmada", "Preparação", "Enviada", "Entregue", "Cancelada"):
-            encomenda.estado = estado
-            db.session.commit()
-            flash("Estado da encomenda atualizado.", "sucesso")
+            if ajustar_stock(encomenda, estado):
+                encomenda.estado = estado
+                db.session.commit()
+                flash("Estado da encomenda atualizado.", "sucesso")
+            else:
+                flash("Não há stock suficiente para reativar esta encomenda.", "erro")
     return redirect(url_for("main.admin"))
 
 
-def obter_carrinho():
-    carrinho = session.get("carrinho", {})
-    itens = []
-    total = 0
-
-    for produto_id, quantidade in carrinho.items():
+def ler_carrinho():
+    """Junta o carrinho da sessão aos produtos que ainda têm stock."""
+    linhas = []
+    for produto_id, quantidade in session.get("carrinho", {}).items():
         produto = db.session.get(Produto, int(produto_id))
-        if produto:
-            quantidade = min(max(int(quantidade), 1), produto.stock)
-            subtotal = produto.preco * quantidade
-            itens.append({"produto": produto, "quantidade": quantidade, "subtotal": subtotal})
-            total += subtotal
+        if produto and produto.stock > 0:
+            linhas.append((produto, min(max(int(quantidade), 1), produto.stock)))
+    return linhas
 
-    return itens, total
+
+def obter_carrinho():
+    """Devolve os itens, o total e se o carrinho teve de ser corrigido."""
+    linhas = ler_carrinho()
+    atualizado = {str(produto.id): quantidade for produto, quantidade in linhas}
+    alterado = atualizado != session.get("carrinho", {})
+    if alterado:
+        session["carrinho"] = atualizado
+        flash("O carrinho foi atualizado porque o stock de um ou mais produtos mudou.", "erro")
+
+    itens = [
+        {"produto": produto, "quantidade": quantidade, "subtotal": produto.preco * quantidade}
+        for produto, quantidade in linhas
+    ]
+    return itens, sum(item["subtotal"] for item in itens), alterado
 
 
 @bp.app_context_processor
 def contexto_carrinho():
-    carrinho = session.get("carrinho", {})
-    return {"quantidade_carrinho": sum(int(q) for q in carrinho.values())}
+    return {"quantidade_carrinho": sum(quantidade for _, quantidade in ler_carrinho())}
 
 
 @bp.route("/produto/<int:produto_id>")
@@ -258,13 +367,18 @@ def adicionar_ao_carrinho(produto_id):
 
 @bp.route("/carrinho")
 def carrinho():
-    itens, total = obter_carrinho()
+    itens, total, _ = obter_carrinho()
     return render_template("carrinho.html", itens=itens, total=total)
 
 
 @bp.route("/carrinho/atualizar/<int:produto_id>", methods=["POST"])
 def atualizar_carrinho(produto_id):
-    quantidade = int(request.form.get("quantidade", 1))
+    try:
+        quantidade = int(request.form.get("quantidade", 1))
+    except ValueError:
+        flash("Indique uma quantidade válida.", "erro")
+        return redirect(url_for("main.carrinho"))
+
     carrinho = session.get("carrinho", {})
     produto = db.session.get(Produto, produto_id)
 
@@ -289,7 +403,10 @@ def remover_carrinho(produto_id):
 
 @bp.route("/encomendar", methods=["POST"])
 def encomendar():
-    itens, total = obter_carrinho()
+    itens, total, alterado = obter_carrinho()
+    if alterado:
+        # O cliente deve rever o carrinho antes de confirmar.
+        return redirect(url_for("main.carrinho"))
     if not itens:
         flash("O carrinho está vazio.", "erro")
         return redirect(url_for("main.carrinho"))
@@ -332,6 +449,7 @@ def encomendar():
     db.session.add(encomenda)
     db.session.commit()
     session.pop("carrinho", None)
+    session["encomendas"] = session.get("encomendas", []) + [encomenda.id]
     flash("Encomenda registada com sucesso. Não houve qualquer pagamento.", "sucesso")
     return redirect(url_for("main.confirmacao_encomenda", encomenda_id=encomenda.id))
 
@@ -339,6 +457,7 @@ def encomendar():
 @bp.route("/encomenda/<int:encomenda_id>/confirmacao")
 def confirmacao_encomenda(encomenda_id):
     encomenda = db.session.get(Encomenda, encomenda_id)
-    if encomenda is None:
+    autorizado = session.get("admin_authenticated") or encomenda_id in session.get("encomendas", [])
+    if encomenda is None or not autorizado:
         return render_template("404.html"), 404
     return render_template("confirmacao.html", encomenda=encomenda)

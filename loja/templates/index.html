@@ -18,10 +18,9 @@
             </a>
 
             <nav class="main-nav" aria-label="Navegação principal">
-                <a class="active" href="{{ url_for('main.index') }}">Loja</a>
-                <a href="#novidades">Novidades</a>
-                <a href="#categorias">Categorias</a>
-                <a href="#servicos">Serviços</a>
+                <a class="active" href="#loja" data-tab="loja">Loja</a>
+                <a href="#servicos" data-tab="servicos">Serviços</a>
+                <a href="#contactos" data-tab="contactos">Contactos</a>
             </nav>
 
             <div class="nav-actions">
@@ -41,14 +40,22 @@
         </div>
 
         <div class="search-panel">
-            <form class="container search-form" action="{{ url_for('main.index') }}" method="get">
-                <input type="search" name="pesquisa" placeholder="Pesquisar smartphones, marcas..." value="{{ request.args.get('pesquisa', '') }}">
+            <form class="container search-form" action="{{ url_for('main.index') }}#novidades" method="get">
+                <input type="search" name="pesquisa" aria-label="Pesquisar" placeholder="Pesquisar smartphones, marcas..." value="{{ filtros.pesquisa }}">
                 <button type="submit">Pesquisar</button>
             </form>
         </div>
     </header>
 
     <main>
+        {% with mensagens = get_flashed_messages(with_categories=true) %}
+        {% if mensagens %}
+        <div class="container">
+            {% for tipo, mensagem in mensagens %}<p class="flash {{ tipo }}">{{ mensagem }}</p>{% endfor %}
+        </div>
+        {% endif %}
+        {% endwith %}
+        <div class="tab-panel" id="loja">
         <section class="hero">
             <div class="hero-glow"></div>
             <div class="container hero-grid">
@@ -58,7 +65,7 @@
                     <p>Descobre os smartphones mais recentes, com os melhores preços e entrega rápida em toda a Europa.</p>
                     <div class="hero-actions">
                         <a class="primary-button" href="#novidades">Ver novidades <span>→</span></a>
-                        <a class="text-button" href="#categorias">Explorar marcas <span>↗</span></a>
+                        <a class="text-button" href="#novidades">Pesquisar por filtros <span>↗</span></a>
                     </div>
                     <div class="hero-proof">
                         <div class="avatars">
@@ -95,14 +102,44 @@
                         <div class="eyebrow"><span></span> DESTAQUES</div>
                         <h2>Os mais procurados</h2>
                     </div>
-                    <a class="view-all" href="{{ url_for('main.index') }}">Ver todos <span>→</span></a>
+                    <a class="view-all" href="{{ url_for('main.index') }}#novidades">Ver todos <span>→</span></a>
                 </div>
 
-                <div class="category-tabs" id="categorias">
-                    {% for item in categorias %}
-                    <a class="{{ 'active' if item == categoria else '' }}" href="{{ url_for('main.index', categoria=item) }}">{{ item }}</a>
-                    {% endfor %}
-                </div>
+                <form class="filters" action="{{ url_for('main.index') }}#novidades" method="get">
+                    <label class="filter-search">Pesquisa
+                        <input type="search" name="pesquisa" placeholder="Nome, marca ou característica" value="{{ filtros.pesquisa }}">
+                    </label>
+                    <label>Categoria
+                        <select name="categoria">
+                            <option value="">Todas</option>
+                            {% for item in categorias %}<option value="{{ item }}" {% if item == filtros.categoria %}selected{% endif %}>{{ item }}</option>{% endfor %}
+                        </select>
+                    </label>
+                    <label>Marca
+                        <select name="marca">
+                            <option value="">Todas</option>
+                            {% for item in marcas %}<option value="{{ item }}" {% if item == filtros.marca %}selected{% endif %}>{{ item }}</option>{% endfor %}
+                        </select>
+                    </label>
+                    <label>Preço mínimo (€)
+                        <input type="number" name="preco_min" min="0" step="0.01" value="{{ filtros.preco_min if filtros.preco_min is not none else '' }}">
+                    </label>
+                    <label>Preço máximo (€)
+                        <input type="number" name="preco_max" min="0" step="0.01" value="{{ filtros.preco_max if filtros.preco_max is not none else '' }}">
+                    </label>
+                    <label>Ordenar por
+                        <select name="ordenar">
+                            {% for chave, nome in ordenacoes.items() %}<option value="{{ chave }}" {% if chave == filtros.ordenar %}selected{% endif %}>{{ nome }}</option>{% endfor %}
+                        </select>
+                    </label>
+                    <div class="filter-footer">
+                        <label class="filter-check"><input type="checkbox" name="em_stock" value="1" {% if filtros.em_stock %}checked{% endif %}> Só com stock</label>
+                        <label class="filter-check"><input type="checkbox" name="em_oferta" value="1" {% if filtros.em_oferta %}checked{% endif %}> Só ofertas</label>
+                        <a class="back-link" href="{{ url_for('main.index') }}#novidades">Limpar filtros</a>
+                        <button type="submit">Filtrar</button>
+                    </div>
+                </form>
+                <p class="results-count">{{ produtos|length }} {{ 'produto encontrado' if produtos|length == 1 else 'produtos encontrados' }}</p>
 
                 <div class="products-grid">
                     {% for produto in produtos %}
@@ -136,12 +173,47 @@
                 </div>
             </div>
         </section>
+        </div>
+
+        <section class="tab-panel info-section" id="servicos">
+            <div class="container">
+                <div class="eyebrow"><span></span> SERVIÇOS</div>
+                <h1>Estamos contigo antes e depois da compra</h1>
+                <div class="services-grid">
+                    <article><h2>Reparação de equipamentos</h2><p>Troca de ecrãs, baterias e conectores, com diagnóstico gratuito.</p><strong>Desde 29,90 €</strong></article>
+                    <article><h2>Retoma do equipamento antigo</h2><p>Avaliamos o teu telemóvel usado e descontamos o valor na nova compra.</p><strong>Até 400 €</strong></article>
+                    <article><h2>Configuração e transferência</h2><p>Passamos contactos, fotografias e aplicações para o novo equipamento.</p><strong>14,90 €</strong></article>
+                    <article><h2>Seguro Volt Care</h2><p>Proteção contra quedas, líquidos e roubo durante 12 meses.</p><strong>5,99 € por mês</strong></article>
+                    <article><h2>Entrega em casa</h2><p>Entrega em 24 a 48 horas em Portugal continental.</p><strong>Grátis acima de 50 €</strong></article>
+                    <article><h2>Apoio técnico</h2><p>Ajuda por telefone, por email ou presencialmente na loja.</p><strong>Gratuito para clientes</strong></article>
+                </div>
+            </div>
+        </section>
+
+        <section class="tab-panel info-section" id="contactos">
+            <div class="container">
+                <div class="eyebrow"><span></span> CONTACTOS</div>
+                <h1>Visita-nos ou fala connosco</h1>
+                <div class="contact-layout">
+                    <dl class="contact-details">
+                        <div><dt>Morada</dt><dd>Rua Doutor Santos Simões<br>Guimarães</dd></div>
+                        <div><dt>Telefone</dt><dd>210 000 000</dd></div>
+                        <div><dt>Email</dt><dd>geral@voltmobile.example</dd></div>
+                        <div><dt>Horário</dt><dd>Segunda a sexta: 9h30 às 19h00<br>Sábado: 10h00 às 13h00<br>Domingo: encerrado</dd></div>
+                    </dl>
+                    <div class="contact-map">
+                        <iframe title="Mapa da localização da loja" referrerpolicy="strict-origin-when-cross-origin" data-src="https://www.openstreetmap.org/export/embed.html?bbox=-8.2807%2C41.4464%2C-8.2667%2C41.4564&amp;layer=mapnik&amp;marker=41.45136%2C-8.27374"></iframe>
+                        <a class="back-link" href="https://www.openstreetmap.org/?mlat=41.45136&amp;mlon=-8.27374#map=17/41.45136/-8.27374" target="_blank" rel="noopener">Abrir mapa maior ↗</a>
+                    </div>
+                </div>
+            </div>
+        </section>
     </main>
 
-    <footer id="servicos">
+    <footer>
         <div class="container footer-inner">
             <a class="brand footer-brand" href="{{ url_for('main.index') }}"><span class="brand-mark"><span></span></span><span>Volt<span>Mobile</span></span></a>
-            <p>© 2026 Volt Mobile. Todos os direitos reservados.</p>
+            <p>© 2026 Volt Mobile. Loja fictícia criada para fins escolares.</p>
         </div>
     </footer>
 
