@@ -43,7 +43,7 @@
                             <label>Preço antigo (€)<input name="preco_antigo" type="number" min="0" step="0.01"></label>
                         </div>
                         <label>Stock<input name="stock" type="number" min="0" value="0" required></label>
-                        <label>Imagem principal (JPG, PNG ou WebP, até 5 MB)<input name="imagem" type="file" accept="image/jpeg,image/png,image/webp" required></label>
+                        <label>Imagem principal (JPG, PNG ou WebP, {{ config.LIMITE_IMAGENS }})<input name="imagem" type="file" accept="image/jpeg,image/png,image/webp" required></label>
                         <label>Resumo<textarea name="descricao" rows="3" required></textarea></label>
                         <label>Mais fotografias (opcional, até 8)<input name="fotos" type="file" accept="image/jpeg,image/png,image/webp" multiple></label>
                         <label>Descrição completa (opcional)<textarea name="descricao_longa" rows="5"></textarea></label>

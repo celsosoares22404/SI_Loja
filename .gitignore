@@ -17,6 +17,8 @@ loja/instance/*.sqlite3
 
 # Variáveis de ambiente
 .env
+.env.local
+.env.*.local
 
 # VS Code
 .vscode/
@@ -27,3 +29,5 @@ Thumbs.db
 
 # Imagens enviadas na área reservada
 loja/static/uploads/
+.neon
+node_modules/

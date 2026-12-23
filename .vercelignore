@@ -1,0 +1,8 @@
+# Ferramentas da Neon: não fazem parte da aplicação Flask
+neon.ts
+package.json
+package-lock.json
+node_modules
+.neon
+.env*
+instance

@@ -6,6 +6,7 @@ from uuid import uuid4
 
 from flask import (
     Blueprint,
+    Response,
     current_app,
     flash,
     redirect,
@@ -16,7 +17,7 @@ from flask import (
 )
 
 from . import db
-from .models import Encomenda, FotoProduto, ItemEncomenda, Produto
+from .models import Encomenda, FotoProduto, ImagemEnviada, ItemEncomenda, Produto
 
 
 bp = Blueprint("main", __name__)
@@ -24,6 +25,17 @@ bp = Blueprint("main", __name__)
 CATEGORIAS = ("Smartphones", "Smartwatches", "Acessórios")
 TAMANHO_MAXIMO_IMAGEM = 5 * 1024 * 1024
 MAXIMO_FOTOS = 8
+TIPOS_IMAGEM = {"jpg": "image/jpeg", "png": "image/png", "webp": "image/webp"}
+STOCK_MAXIMO = 1_000_000
+
+
+def campo_demasiado_longo(modelo, dados):
+    """Nome do primeiro campo que excede o tamanho da coluna (o PostgreSQL recusa-o)."""
+    for campo, valor in dados.items():
+        limite = getattr(modelo.__table__.c[campo].type, "length", None)
+        if limite and isinstance(valor, str) and len(valor) > limite:
+            return f"{campo} (máximo {limite} caracteres)"
+    return None
 
 
 def destino_seguro(destino):
@@ -126,12 +138,16 @@ def admin_login():
 
     if request.method == "POST":
         password = request.form.get("password", "")
-        if password == current_app.config["ADMIN_PASSWORD"]:
+        password_admin = current_app.config["ADMIN_PASSWORD"]
+        if password_admin is None:
+            flash("Área reservada desativada: falta definir ADMIN_PASSWORD no Vercel.", "erro")
+        elif password == password_admin:
             session.clear()
             session["admin_authenticated"] = True
             next_page = request.args.get("next")
             return redirect(next_page if destino_seguro(next_page) else url_for("main.admin"))
-        flash("Password incorreta.", "erro")
+        else:
+            flash("Password incorreta.", "erro")
 
     return render_template("admin/login.html")
 
@@ -211,6 +227,11 @@ def dados_produto():
         raise DadosInvalidos("Preencha nome, marca e descrição.")
     if dados["categoria"] not in CATEGORIAS:
         raise DadosInvalidos("Escolha uma categoria válida.")
+    if stock > STOCK_MAXIMO:
+        raise DadosInvalidos(f"O stock máximo é {STOCK_MAXIMO}.")
+    longo = campo_demasiado_longo(Produto, dados)
+    if longo:
+        raise DadosInvalidos(f"Texto demasiado longo: {longo}.")
 
     return dados
 
@@ -244,26 +265,39 @@ def ler_imagens(campo):
 
 
 def guardar_imagem(ficheiro, extensao):
-    """Guarda a imagem e devolve o caminho dentro de static."""
-    pasta = os.path.join(current_app.static_folder, "uploads")
-    os.makedirs(pasta, exist_ok=True)
-    nome = f"{uuid4().hex}.{extensao}"
-    ficheiro.save(os.path.join(pasta, nome))
-    return f"uploads/{nome}"
+    """Junta a imagem à sessão da base de dados e devolve a sua referência."""
+    imagem = ImagemEnviada(id=uuid4().hex, tipo=TIPOS_IMAGEM[extensao], dados=ficheiro.read())
+    db.session.add(imagem)
+    return f"bd/{imagem.id}"
 
 
 def apagar_imagem(imagem):
     """Apaga uma imagem enviada; as do catálogo inicial e os URLs não são tocados."""
-    if imagem.startswith("uploads/"):
+    if imagem.startswith("bd/"):
+        ImagemEnviada.query.filter_by(id=imagem[3:]).delete()
+        db.session.commit()
+    elif imagem.startswith("uploads/"):
+        # Versões anteriores da loja guardavam as imagens em static/uploads.
         try:
             os.remove(os.path.join(current_app.static_folder, "uploads", os.path.basename(imagem)))
         except OSError:
             current_app.logger.warning("Não foi possível apagar a imagem %s", imagem)
 
 
+@bp.route("/imagem/<imagem_id>")
+def imagem_enviada(imagem_id):
+    imagem = db.session.get(ImagemEnviada, imagem_id)
+    if imagem is None:
+        return "", 404
+    resposta = Response(imagem.dados, mimetype=imagem.tipo)
+    resposta.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+    resposta.headers["X-Content-Type-Options"] = "nosniff"
+    return resposta
+
+
 @bp.app_errorhandler(413)
 def ficheiro_demasiado_grande(_erro):
-    flash("O envio é demasiado grande. Cada imagem pode ter no máximo 5 MB.", "erro")
+    flash(f"O envio é demasiado grande. Imagens: {current_app.config['LIMITE_IMAGENS']}.", "erro")
     return redirect(url_for("main.admin"))
 
 
@@ -507,12 +541,20 @@ def encomendar():
         flash("Preencha todos os dados de entrega.", "erro")
         return redirect(url_for("main.carrinho"))
 
+    observacoes = request.form.get("observacoes", "").strip()
+    longo = campo_demasiado_longo(Encomenda, {
+        "nome": nome, "email": email, "telefone": telefone, "morada": morada, "observacoes": observacoes,
+    })
+    if longo:
+        flash(f"Texto demasiado longo: {longo}.", "erro")
+        return redirect(url_for("main.carrinho"))
+
     encomenda = Encomenda(
         nome=nome,
         email=email,
         telefone=telefone,
         morada=morada,
-        observacoes=request.form.get("observacoes", "").strip(),
+        observacoes=observacoes,
         total=total,
     )
 

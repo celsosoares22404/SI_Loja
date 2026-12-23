@@ -7,9 +7,11 @@ from .catalogo import PRODUTOS
 
 
 def endereco_imagem(imagem):
-    """Endereço da imagem: ficheiro em static ou, em produtos antigos, um URL externo."""
+    """Endereço da imagem: guardada na base de dados, ficheiro em static ou URL externo."""
     if imagem.startswith(("http://", "https://")):
         return imagem
+    if imagem.startswith("bd/"):
+        return url_for("main.imagem_enviada", imagem_id=imagem[3:])
     return url_for("static", filename=imagem)
 
 
@@ -54,6 +56,14 @@ class FotoProduto(db.Model):
     @property
     def url(self):
         return endereco_imagem(self.ficheiro)
+
+
+class ImagemEnviada(db.Model):
+    """Imagens enviadas na área reservada. Ficam na base de dados porque o Vercel não guarda ficheiros."""
+
+    id = db.Column(db.String(32), primary_key=True)
+    tipo = db.Column(db.String(20), nullable=False)
+    dados = db.Column(db.LargeBinary, nullable=False)
 
 
 class Encomenda(db.Model):

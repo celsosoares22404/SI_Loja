@@ -34,7 +34,7 @@
                 </div>
                 <label>Stock<input name="stock" type="number" min="0" value="{{ produto.stock }}" required></label>
                 <img class="current-image" src="{{ produto.imagem_url }}" alt="Imagem atual de {{ produto.nome }}">
-                <label>Nova imagem principal (opcional; JPG, PNG ou WebP, até 5 MB)<input name="imagem" type="file" accept="image/jpeg,image/png,image/webp"></label>
+                <label>Nova imagem principal (opcional; JPG, PNG ou WebP, {{ config.LIMITE_IMAGENS }})<input name="imagem" type="file" accept="image/jpeg,image/png,image/webp"></label>
                 <label>Resumo<textarea name="descricao" rows="3" required>{{ produto.descricao }}</textarea></label>
                 {% if produto.fotos %}
                 <fieldset class="photo-list">
