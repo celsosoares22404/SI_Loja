@@ -387,7 +387,7 @@ PRODUTOS = [
         "nome": "AirPods Pro", "marca": "Apple", "categoria": "Acessórios",
         "preco": 199.00, "preco_antigo": 249.00, "stock": 9,
         "imagem": "img/produtos/airpods-pro.jpg",
-        "fotos": ["img/produtos/airpods-pro-2.jpg", "img/produtos/airpods-pro-3.jpg"],
+        "fotos": ["img/produtos/airpods-pro-mao.jpg", "img/produtos/airpods-pro-3.jpg"],
         "descricao": "Cancelamento de ruído · Modo ambiente",
         "descricao_longa": "Os AirPods Pro reduzem o ruído à sua volta para se concentrar na música. O modo ambiente deixa ouvir o que o rodeia, e as pontas de silicone vêm em três tamanhos.",
         "caracteristicas": [
