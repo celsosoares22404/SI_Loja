@@ -24,3 +24,6 @@ loja/instance/*.sqlite3
 # Sistema operativo
 .DS_Store
 Thumbs.db
+
+# Imagens enviadas na área reservada
+loja/static/uploads/

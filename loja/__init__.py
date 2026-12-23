@@ -11,7 +11,7 @@ db = SQLAlchemy()
 def adicionar_colunas_em_falta():
     """Atualiza bases de dados antigas sem apagar os registos existentes."""
     valores_iniciais = {
-        "produto": {"stock": "0"},
+        "produto": {"stock": "0", "descricao_longa": "NULL", "caracteristicas": "NULL"},
         "encomenda": {
             "nome": "''",
             "email": "''",
@@ -58,6 +58,8 @@ def create_app():
     app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "volt-mobile-local-key")
     app.config["ADMIN_PASSWORD"] = os.environ.get("ADMIN_PASSWORD", "admin123")
 
+    app.config["MAX_CONTENT_LENGTH"] = 50 * 1024 * 1024  # total por envio; cada imagem até 5 MB
+
     db.init_app(app)
 
     with app.app_context():
@@ -70,5 +72,10 @@ def create_app():
         models.criar_dados_iniciais()
 
         app.register_blueprint(routes.bp)
+
+    @app.cli.command("adicionar-catalogo")
+    def comando_adicionar_catalogo():
+        """Adiciona os produtos do catálogo que faltam na base de dados."""
+        print(f"Produtos adicionados: {models.adicionar_catalogo()}")
 
     return app

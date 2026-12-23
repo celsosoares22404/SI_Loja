@@ -18,7 +18,7 @@
             {% with mensagens = get_flashed_messages(with_categories=true) %}
                 {% for categoria, mensagem in mensagens %}<p class="flash {{ categoria }}">{{ mensagem }}</p>{% endfor %}
             {% endwith %}
-            <form class="product-form" method="post">
+            <form class="product-form" method="post" enctype="multipart/form-data">
                 <label>Nome<input name="nome" value="{{ produto.nome }}" required></label>
                 <label>Marca<input name="marca" value="{{ produto.marca }}" required></label>
                 <label>Categoria
@@ -33,8 +33,20 @@
                     <label>Preço antigo (€)<input name="preco_antigo" type="number" min="0" step="0.01" value="{{ produto.preco_antigo or '' }}"></label>
                 </div>
                 <label>Stock<input name="stock" type="number" min="0" value="{{ produto.stock }}" required></label>
-                <label>Imagem (URL)<input name="imagem" type="url" value="{{ produto.imagem }}" required></label>
-                <label>Descrição<textarea name="descricao" rows="3" required>{{ produto.descricao }}</textarea></label>
+                <img class="current-image" src="{{ produto.imagem_url }}" alt="Imagem atual de {{ produto.nome }}">
+                <label>Nova imagem principal (opcional; JPG, PNG ou WebP, até 5 MB)<input name="imagem" type="file" accept="image/jpeg,image/png,image/webp"></label>
+                <label>Resumo<textarea name="descricao" rows="3" required>{{ produto.descricao }}</textarea></label>
+                {% if produto.fotos %}
+                <fieldset class="photo-list">
+                    <legend>Fotografias adicionais (assinale as que quer remover)</legend>
+                    {% for foto in produto.fotos %}
+                    <label><img src="{{ foto.url }}" alt="Fotografia adicional {{ loop.index }}"><span><input type="checkbox" name="remover_fotos" value="{{ foto.id }}"> Remover</span></label>
+                    {% endfor %}
+                </fieldset>
+                {% endif %}
+                <label>Mais fotografias (opcional, até 8)<input name="fotos" type="file" accept="image/jpeg,image/png,image/webp" multiple></label>
+                <label>Descrição completa (opcional)<textarea name="descricao_longa" rows="5">{{ produto.descricao_longa or '' }}</textarea></label>
+                <label>Características técnicas (opcional, uma por linha)<textarea name="caracteristicas" rows="7" placeholder="Ecrã: 6,1 polegadas&#10;Bateria: 4000 mAh">{{ produto.caracteristicas or '' }}</textarea></label>
                 <button class="primary-button admin-primary" type="submit">Guardar alterações</button>
             </form>
         </section>

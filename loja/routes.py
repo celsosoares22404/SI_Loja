@@ -1,6 +1,8 @@
 import math
+import os
 from functools import wraps
 from urllib.parse import urlsplit
+from uuid import uuid4
 
 from flask import (
     Blueprint,
@@ -14,12 +16,14 @@ from flask import (
 )
 
 from . import db
-from .models import Encomenda, ItemEncomenda, Produto
+from .models import Encomenda, FotoProduto, ItemEncomenda, Produto
 
 
 bp = Blueprint("main", __name__)
 
 CATEGORIAS = ("Smartphones", "Smartwatches", "Acessórios")
+TAMANHO_MAXIMO_IMAGEM = 5 * 1024 * 1024
+MAXIMO_FOTOS = 8
 
 
 def destino_seguro(destino):
@@ -197,24 +201,87 @@ def dados_produto():
         "categoria": request.form.get("categoria", "").strip(),
         "preco": preco,
         "preco_antigo": preco_antigo or None,
-        "imagem": request.form.get("imagem", "").strip(),
         "descricao": request.form.get("descricao", "").strip(),
         "stock": stock,
+        "descricao_longa": request.form.get("descricao_longa", "").strip(),
+        "caracteristicas": request.form.get("caracteristicas", "").strip(),
     }
 
-    if not all(dados[campo] for campo in ("nome", "marca", "imagem", "descricao")):
-        raise DadosInvalidos("Preencha nome, marca, imagem e descrição.")
+    if not all(dados[campo] for campo in ("nome", "marca", "descricao")):
+        raise DadosInvalidos("Preencha nome, marca e descrição.")
     if dados["categoria"] not in CATEGORIAS:
         raise DadosInvalidos("Escolha uma categoria válida.")
 
     return dados
 
 
+def tipo_imagem(inicio):
+    """Identifica a imagem pelo conteúdo, porque a extensão pode ser enganadora."""
+    if inicio.startswith(b"\xff\xd8\xff"):
+        return "jpg"
+    if inicio.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "png"
+    if inicio.startswith(b"RIFF") and inicio[8:12] == b"WEBP":
+        return "webp"
+    return None
+
+
+def ler_imagens(campo):
+    """Valida as imagens enviadas, sem as guardar, e devolve pares (ficheiro, extensão)."""
+    imagens = []
+    for ficheiro in request.files.getlist(campo):
+        if not ficheiro.filename:
+            continue
+        extensao = tipo_imagem(ficheiro.stream.read(12))
+        tamanho = ficheiro.stream.seek(0, os.SEEK_END)
+        ficheiro.stream.seek(0)
+        if extensao is None:
+            raise DadosInvalidos("As imagens têm de ser ficheiros JPG, PNG ou WebP.")
+        if tamanho > TAMANHO_MAXIMO_IMAGEM:
+            raise DadosInvalidos("Cada imagem pode ter no máximo 5 MB.")
+        imagens.append((ficheiro, extensao))
+    return imagens
+
+
+def guardar_imagem(ficheiro, extensao):
+    """Guarda a imagem e devolve o caminho dentro de static."""
+    pasta = os.path.join(current_app.static_folder, "uploads")
+    os.makedirs(pasta, exist_ok=True)
+    nome = f"{uuid4().hex}.{extensao}"
+    ficheiro.save(os.path.join(pasta, nome))
+    return f"uploads/{nome}"
+
+
+def apagar_imagem(imagem):
+    """Apaga uma imagem enviada; as do catálogo inicial e os URLs não são tocados."""
+    if imagem.startswith("uploads/"):
+        try:
+            os.remove(os.path.join(current_app.static_folder, "uploads", os.path.basename(imagem)))
+        except OSError:
+            current_app.logger.warning("Não foi possível apagar a imagem %s", imagem)
+
+
+@bp.app_errorhandler(413)
+def ficheiro_demasiado_grande(_erro):
+    flash("O envio é demasiado grande. Cada imagem pode ter no máximo 5 MB.", "erro")
+    return redirect(url_for("main.admin"))
+
+
 @bp.route("/admin/produtos/adicionar", methods=["POST"])
 @login_required
 def adicionar_produto():
     try:
-        db.session.add(Produto(**dados_produto()))
+        dados = dados_produto()
+        principal = ler_imagens("imagem")
+        fotos = ler_imagens("fotos")
+        if not principal:
+            raise DadosInvalidos("Escolha uma imagem para o produto.")
+        if len(fotos) > MAXIMO_FOTOS:
+            raise DadosInvalidos(f"Cada produto pode ter no máximo {MAXIMO_FOTOS} fotografias adicionais.")
+
+        produto = Produto(**dados, imagem=guardar_imagem(*principal[0]))
+        produto.fotos = [FotoProduto(ficheiro=guardar_imagem(*foto)) for foto in fotos]
+        db.session.add(produto)
         db.session.commit()
         flash("Produto adicionado com sucesso.", "sucesso")
     except DadosInvalidos as erro:
@@ -234,9 +301,26 @@ def editar_produto(produto_id):
     if request.method == "POST":
         try:
             dados = dados_produto()
+            principal = ler_imagens("imagem")
+            novas = ler_imagens("fotos")
+            a_remover = set(request.form.getlist("remover_fotos"))
+            removidas = [foto for foto in produto.fotos if str(foto.id) in a_remover]
+            if len(produto.fotos) - len(removidas) + len(novas) > MAXIMO_FOTOS:
+                raise DadosInvalidos(f"Cada produto pode ter no máximo {MAXIMO_FOTOS} fotografias adicionais.")
+
+            a_apagar = [foto.ficheiro for foto in removidas]
+            if principal:
+                a_apagar.append(produto.imagem)
+                dados["imagem"] = guardar_imagem(*principal[0])
+            for foto in removidas:
+                produto.fotos.remove(foto)
+            for foto in novas:
+                produto.fotos.append(FotoProduto(ficheiro=guardar_imagem(*foto)))
             for campo, valor in dados.items():
                 setattr(produto, campo, valor)
             db.session.commit()
+            for imagem in a_apagar:
+                apagar_imagem(imagem)
             flash("Produto atualizado com sucesso.", "sucesso")
             return redirect(url_for("main.admin"))
         except DadosInvalidos as erro:
@@ -254,8 +338,11 @@ def eliminar_produto(produto_id):
     else:
         # O SQLite pode reutilizar o id; as encomendas antigas não podem apontar para outro produto.
         ItemEncomenda.query.filter_by(produto_id=produto.id).update({"produto_id": None})
+        imagens = [produto.imagem, *(foto.ficheiro for foto in produto.fotos)]
         db.session.delete(produto)
         db.session.commit()
+        for imagem in imagens:
+            apagar_imagem(imagem)
         flash("Produto eliminado.", "sucesso")
 
     return redirect(url_for("main.admin"))

@@ -15,8 +15,18 @@
         <a class="back-link" href="{{ url_for('main.index') }}">← Voltar à loja</a>
         {% with mensagens = get_flashed_messages(with_categories=true) %}{% for categoria,mensagem in mensagens %}<p class="flash {{ categoria }}">{{ mensagem }}</p>{% endfor %}{% endwith %}
         <section class="product-detail">
-            <div class="detail-image"><img src="{{ produto.imagem }}" alt="{{ produto.nome }}">
+            <div class="detail-gallery">
+            <div class="detail-image"><img id="foto-principal" src="{{ produto.imagem_url }}" alt="{{ produto.nome }}">
                 {% if produto.stock == 0 %}<span class="stock-badge out">Esgotado</span>{% elif produto.stock < 5 %}<span class="stock-badge low">Stock baixo: {{ produto.stock }}</span>{% endif %}
+            </div>
+            {% if produto.fotos %}
+            <div class="gallery-thumbs" aria-label="Fotografias do produto">
+                <a class="active" href="{{ produto.imagem_url }}" aria-current="true"><img src="{{ produto.imagem_url }}" alt="Fotografia 1 de {{ produto.nome }}"></a>
+                {% for foto in produto.fotos %}
+                <a href="{{ foto.url }}"><img src="{{ foto.url }}" alt="Fotografia {{ loop.index + 1 }} de {{ produto.nome }}"></a>
+                {% endfor %}
+            </div>
+            {% endif %}
             </div>
             <div class="detail-info">
                 <small>{{ produto.marca }} · {{ produto.categoria }}</small>
@@ -32,7 +42,22 @@
                 </form>
             </div>
         </section>
-        {% if relacionados %}<section class="related-section"><h2>Produtos semelhantes</h2><div class="products-grid">{% for item in relacionados %}<article class="product-card"><div class="product-image"><img src="{{ item.imagem }}" alt="{{ item.nome }}"></div><div class="product-info"><small>{{ item.marca }}</small><h3><a href="{{ url_for('main.detalhe_produto', produto_id=item.id) }}">{{ item.nome }}</a></h3><strong>{{ "%.2f"|format(item.preco) }} €</strong></div></article>{% endfor %}</div></section>{% endif %}
+        {% set caracteristicas = produto.lista_caracteristicas %}
+        {% if produto.descricao_longa or caracteristicas %}
+        <div class="detail-more">
+            {% if produto.descricao_longa %}<section><h2>Descrição</h2><p class="long-description">{{ produto.descricao_longa }}</p></section>{% endif %}
+            {% if caracteristicas %}
+            <section><h2>Características técnicas</h2>
+                <table class="specs">
+                    {% for nome, valor in caracteristicas %}
+                    <tr>{% if nome %}<th scope="row">{{ nome }}</th><td>{{ valor }}</td>{% else %}<td colspan="2">{{ valor }}</td>{% endif %}</tr>
+                    {% endfor %}
+                </table>
+            </section>
+            {% endif %}
+        </div>
+        {% endif %}
+        {% if relacionados %}<section class="related-section"><h2>Produtos semelhantes</h2><div class="products-grid">{% for item in relacionados %}<article class="product-card"><div class="product-image"><img src="{{ item.imagem_url }}" alt="{{ item.nome }}"></div><div class="product-info"><small>{{ item.marca }}</small><h3><a href="{{ url_for('main.detalhe_produto', produto_id=item.id) }}">{{ item.nome }}</a></h3><strong>{{ "%.2f"|format(item.preco) }} €</strong></div><a class="product-detail-link" href="{{ url_for('main.detalhe_produto', produto_id=item.id) }}" aria-label="Ver detalhes de {{ item.nome }}"></a></article>{% endfor %}</div></section>{% endif %}
     </div>
 </main>
 <script src="{{ url_for('static', filename='js/main.js') }}"></script>

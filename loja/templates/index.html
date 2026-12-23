@@ -147,8 +147,7 @@
                         <div class="product-image">
                             {% if produto.preco_antigo %}<span class="badge">Oferta</span>{% endif %}
                             <button class="favorite" aria-label="Adicionar aos favoritos">♡</button>
-                            <img src="{{ produto.imagem }}" alt="{{ produto.nome }}">
-                            <a class="product-detail-link" href="{{ url_for('main.detalhe_produto', produto_id=produto.id) }}" aria-label="Ver detalhes de {{ produto.nome }}"></a>
+                            <img loading="lazy" src="{{ produto.imagem_url }}" alt="{{ produto.nome }}">
                         </div>
                         <div class="product-info">
                             <small>{{ produto.marca }}</small>
@@ -166,6 +165,7 @@
                             {% if produto.stock == 0 %}<span class="stock-badge out">Esgotado</span>
                             {% elif produto.stock < 5 %}<span class="stock-badge low">Stock baixo: {{ produto.stock }}</span>{% endif %}
                         </div>
+                        <a class="product-detail-link" href="{{ url_for('main.detalhe_produto', produto_id=produto.id) }}" aria-label="Ver detalhes de {{ produto.nome }}"></a>
                     </article>
                     {% else %}
                     <p class="empty-state">Não foram encontrados produtos.</p>

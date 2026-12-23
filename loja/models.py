@@ -1,6 +1,16 @@
 from datetime import datetime
 
+from flask import url_for
+
 from . import db
+from .catalogo import PRODUTOS
+
+
+def endereco_imagem(imagem):
+    """Endereço da imagem: ficheiro em static ou, em produtos antigos, um URL externo."""
+    if imagem.startswith(("http://", "https://")):
+        return imagem
+    return url_for("static", filename=imagem)
 
 
 class Produto(db.Model):
@@ -13,6 +23,37 @@ class Produto(db.Model):
     imagem = db.Column(db.String(500), nullable=False)
     descricao = db.Column(db.String(300), nullable=False)
     stock = db.Column(db.Integer, nullable=False, default=0)
+    descricao_longa = db.Column(db.Text)
+    caracteristicas = db.Column(db.Text)  # uma por linha, no formato "Nome: valor"
+    fotos = db.relationship("FotoProduto", cascade="all, delete-orphan", order_by="FotoProduto.id")
+
+    @property
+    def imagem_url(self):
+        return endereco_imagem(self.imagem)
+
+    @property
+    def lista_caracteristicas(self):
+        """Pares (nome, valor); o nome fica vazio nas linhas sem dois pontos."""
+        pares = []
+        for linha in (self.caracteristicas or "").splitlines():
+            nome, separador, valor = linha.partition(":")
+            if not separador:
+                nome, valor = "", linha
+            if valor.strip():
+                pares.append((nome.strip(), valor.strip()))
+        return pares
+
+
+class FotoProduto(db.Model):
+    """Fotografias adicionais; a principal está em Produto.imagem."""
+
+    id = db.Column(db.Integer, primary_key=True)
+    produto_id = db.Column(db.Integer, db.ForeignKey("produto.id"), nullable=False)
+    ficheiro = db.Column(db.String(500), nullable=False)
+
+    @property
+    def url(self):
+        return endereco_imagem(self.ficheiro)
 
 
 class Encomenda(db.Model):
@@ -37,30 +78,33 @@ class ItemEncomenda(db.Model):
     quantidade = db.Column(db.Integer, nullable=False)
 
 
-def criar_dados_iniciais():
-    if Produto.query.first():
-        return
+def adicionar_catalogo():
+    """Adiciona os produtos do catálogo que ainda não existem e devolve quantos criou.
 
-    produtos = [
-        Produto(nome="Galaxy S25 Ultra", marca="Samsung", categoria="Smartphones", preco=1299.90, preco_antigo=1399.90,
-                imagem="https://images.unsplash.com/photo-1610945415295-d9bbf067e59c?auto=format&fit=crop&w=900&q=85",
-                descricao="256 GB · 12 GB RAM · Câmara 200 MP", stock=12),
-        Produto(nome="iPhone 16 Pro", marca="Apple", categoria="Smartphones", preco=1199.00,
-                imagem="https://images.unsplash.com/photo-1592750475338-74b7b21085ab?auto=format&fit=crop&w=900&q=85",
-                descricao="128 GB · Titanio · Câmara Pro", stock=4),
-        Produto(nome="Pixel 9 Pro", marca="Google", categoria="Smartphones", preco=999.90,
-                imagem="https://images.unsplash.com/photo-1598327105666-5b89351aff97?auto=format&fit=crop&w=900&q=85",
-                descricao="256 GB · Android puro · IA integrada", stock=8),
-        Produto(nome="Xiaomi 14T Pro", marca="Xiaomi", categoria="Smartphones", preco=749.90, preco_antigo=799.90,
-                imagem="https://images.unsplash.com/photo-1580910051074-3eb694886505?auto=format&fit=crop&w=900&q=85",
-                descricao="512 GB · 12 GB RAM · Carga rápida", stock=3),
-        Produto(nome="Apple Watch Series 10", marca="Apple", categoria="Smartwatches", preco=449.00,
-                imagem="https://images.unsplash.com/photo-1434493789847-2f02dc6ca35d?auto=format&fit=crop&w=900&q=85",
-                descricao="GPS · Caixa de alumínio · 42 mm", stock=7),
-        Produto(nome="Galaxy Watch 7", marca="Samsung", categoria="Smartwatches", preco=329.90,
-                imagem="https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=900&q=85",
-                descricao="Bluetooth · GPS · Resistência à água", stock=0)
-    ]
-
-    db.session.add_all(produtos)
+    Nos que já existem, preenche apenas a informação que estiver em falta.
+    """
+    existentes = {produto.nome: produto for produto in Produto.query}
+    novos = 0
+    for item in PRODUTOS:
+        dados = dict(item, caracteristicas="\n".join(item["caracteristicas"]))
+        fotos = dados.pop("fotos")
+        produto = existentes.get(dados["nome"])
+        if produto is None:
+            produto = Produto(**dados)
+            db.session.add(produto)
+            novos += 1
+        else:
+            if produto.imagem.startswith("https://images.unsplash.com/"):
+                # Versões antigas da loja usavam imagens externas.
+                produto.imagem = dados["imagem"]
+            produto.descricao_longa = produto.descricao_longa or dados["descricao_longa"]
+            produto.caracteristicas = produto.caracteristicas or dados["caracteristicas"]
+        if not produto.fotos:
+            produto.fotos = [FotoProduto(ficheiro=ficheiro) for ficheiro in fotos]
     db.session.commit()
+    return novos
+
+
+def criar_dados_iniciais():
+    if not Produto.query.first():
+        adicionar_catalogo()

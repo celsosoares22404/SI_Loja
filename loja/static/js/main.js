@@ -93,3 +93,20 @@ if (tabPanels.length) {
         tabPanels.forEach((item, index) => { item.hidden = index !== 0; });
     }
 }
+
+// Galeria do produto: clicar numa miniatura troca a fotografia principal.
+const mainPhoto = document.querySelector('#foto-principal');
+const thumbs = document.querySelectorAll('.gallery-thumbs a');
+
+thumbs.forEach((thumb) => {
+    thumb.addEventListener('click', (event) => {
+        event.preventDefault();
+        mainPhoto.src = thumb.href;
+        mainPhoto.alt = thumb.querySelector('img').alt;
+        thumbs.forEach((item) => {
+            item.classList.toggle('active', item === thumb);
+            item.removeAttribute('aria-current');
+        });
+        thumb.setAttribute('aria-current', 'true');
+    });
+});

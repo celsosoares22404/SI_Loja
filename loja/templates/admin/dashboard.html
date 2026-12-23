@@ -28,7 +28,7 @@
                 <div class="admin-panel">
                     <p class="eyebrow">GESTÃO</p>
                     <h1>Adicionar produto</h1>
-                    <form class="product-form" method="post" action="{{ url_for('main.adicionar_produto') }}">
+                    <form class="product-form" method="post" enctype="multipart/form-data" action="{{ url_for('main.adicionar_produto') }}">
                         <label>Nome<input name="nome" required></label>
                         <label>Marca<input name="marca" required></label>
                         <label>Categoria
@@ -43,8 +43,11 @@
                             <label>Preço antigo (€)<input name="preco_antigo" type="number" min="0" step="0.01"></label>
                         </div>
                         <label>Stock<input name="stock" type="number" min="0" value="0" required></label>
-                        <label>Imagem (URL)<input name="imagem" type="url" required></label>
-                        <label>Descrição<textarea name="descricao" rows="3" required></textarea></label>
+                        <label>Imagem principal (JPG, PNG ou WebP, até 5 MB)<input name="imagem" type="file" accept="image/jpeg,image/png,image/webp" required></label>
+                        <label>Resumo<textarea name="descricao" rows="3" required></textarea></label>
+                        <label>Mais fotografias (opcional, até 8)<input name="fotos" type="file" accept="image/jpeg,image/png,image/webp" multiple></label>
+                        <label>Descrição completa (opcional)<textarea name="descricao_longa" rows="5"></textarea></label>
+                        <label>Características técnicas (opcional, uma por linha)<textarea name="caracteristicas" rows="7" placeholder="Ecrã: 6,1 polegadas&#10;Bateria: 4000 mAh"></textarea></label>
                         <button class="primary-button admin-primary" type="submit">Adicionar produto</button>
                     </form>
                 </div>
@@ -54,7 +57,7 @@
                     <div class="admin-products">
                         {% for produto in produtos %}
                         <article class="admin-product">
-                            <img src="{{ produto.imagem }}" alt="{{ produto.nome }}">
+                            <img loading="lazy" src="{{ produto.imagem_url }}" alt="{{ produto.nome }}">
                             <div class="admin-product-info">
                                 <small>{{ produto.marca }}</small>
                                 <h2>{{ produto.nome }}</h2>
